@@ -1,0 +1,30 @@
+[project]
+name = "langgraph-stock-agent"
+version = "0.1.0"
+description = "A LangGraph-powered stock analysis agent."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "langgraph>=1.0.0",
+  "langchain>=1.0.0",
+  "langchain-openai>=1.0.0",
+  "pandas>=2.2.0",
+  "python-dotenv>=1.0.1",
+  "yfinance>=0.2.50",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=8.0.0",
+]
+
+[project.scripts]
+stock-agent = "stock_agent.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
