@@ -1,68 +1,122 @@
-# LangGraph Stock Agent
+# Buffett Stock Agent
 
-一个使用 LangGraph 编排的股票分析 agent。它会抓取行情、计算技术指标、给出多空信号，并生成中文分析报告。
+一个基于 LangGraph 的“巴菲特价值投资理论”股票分析 AI Agent。它会使用 `yfinance` 获取公司财务数据，计算 ROE、自由现金流、长期负债比例、P/E、P/B 等指标，并按巴菲特选股四步法生成中文研究报告。
 
-> 仅用于研究和学习，不构成投资建议。
+> 本项目仅用于研究和学习，不构成投资建议。
 
-## 功能
+## 技术栈
 
-- 使用 `StateGraph` 构建三步工作流：抓取行情、计算指标、生成报告
-- 默认通过 `yfinance` 获取股票历史数据
-- 计算 MA20、MA50、RSI14、周期涨跌幅、量能比等指标
-- 没有 `OPENAI_API_KEY` 时使用规则模板生成报告
-- 有 `OPENAI_API_KEY` 时使用 OpenAI 模型生成更自然的中文分析
+- Python 3.10+
+- LangGraph / LangChain
+- OpenAI GPT-4o 或 Anthropic Claude 3.5 Sonnet
+- yfinance
+- Streamlit
 
-## 安装
+## 安装依赖
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
+```
+
+等价的直接安装命令：
+
+```bash
+pip install langgraph langchain langchain-openai langchain-anthropic yfinance pandas python-dotenv streamlit pytest
+```
+
+复制环境变量模板：
+
+```bash
 cp .env.example .env
 ```
 
-如需 LLM 报告，在 `.env` 中填入：
+OpenAI 示例：
 
 ```bash
+LLM_PROVIDER=openai
 OPENAI_API_KEY=你的 key
-OPENAI_MODEL=gpt-4.1-mini
+OPENAI_MODEL=gpt-4o
 ```
 
-## 使用
+Anthropic 示例：
+
+```bash
+LLM_PROVIDER=anthropic
+ANTHROPIC_API_KEY=你的 key
+ANTHROPIC_MODEL=claude-3-5-sonnet-latest
+```
+
+没有 API key 时，应用会使用规则模板生成基础报告。
+
+## 使用 CLI
 
 ```bash
 stock-agent AAPL
-stock-agent MSFT --period 1y --risk-profile conservative
-stock-agent 0700.HK --period 6mo --interval 1d
+stock-agent MSFT --risk-profile conservative --investment-horizon "5-10 years"
 ```
 
 也可以直接运行模块：
 
 ```bash
-python -m stock_agent.cli TSLA --period 3mo
+python -m stock_agent.cli TSLA
 ```
+
+## 使用 Streamlit
+
+```bash
+streamlit run app.py
+```
+
+界面包含：
+
+- 股票代码输入框
+- 风险偏好下拉菜单
+- 投资周期下拉菜单
+- Markdown 研报输出
+- 结构化财务数据展开面板
 
 ## 代码结构
 
-- `src/stock_agent/graph.py`：LangGraph 编排和报告生成
-- `src/stock_agent/data.py`：行情数据获取
-- `src/stock_agent/indicators.py`：技术指标和多空信号
+- `app.py`：Streamlit Web 界面
+- `src/stock_agent/data.py`：Data Fetcher，使用 `yfinance` 获取财务数据
+- `src/stock_agent/fundamentals.py`：巴菲特风格基础面评分
+- `src/stock_agent/prompts.py`：System Prompt、LLM 消息构造、无 API key 时的报告模板
+- `src/stock_agent/graph.py`：LangGraph 工作流
 - `src/stock_agent/cli.py`：命令行入口
-- `tests/test_indicators.py`：指标计算测试
+- `docs/prompts.md`：提示词文档
 
-## 工作流
+## Data Fetcher 指标
+
+`fetch_financial_data(symbol)` 会尽量获取：
+
+- 最近 3-5 年 ROE
+- 自由现金流
+- 长期负债 / 总资产
+- 当前 P/E
+- 当前 P/B
+- 当前价格、市值、公司名称、币种
+
+Yahoo Finance 的免费数据对不同市场和公司覆盖不完全。如果数据缺失，Agent 会在报告中明确说明缺口。
+
+## LangGraph 工作流
 
 ```mermaid
 flowchart LR
-    A["START"] --> B["load_market_data"]
-    B --> C["analyze_indicators"]
+    A["START"] --> B["load_financial_data"]
+    B --> C["evaluate_value_metrics"]
     C --> D["write_report"]
     D --> E["END"]
 ```
 
-## 后续可扩展
+## 巴菲特选股四步法
 
-- 增加基本面数据源，例如财报、估值、盈利预期
-- 增加新闻和公告节点
-- 使用 LangGraph checkpoint 保存分析历史
-- 为 A 股接入东方财富、Tushare 或 AkShare 数据源
+Agent 的系统提示词要求模型按以下结构分析：
+
+1. 能力圈与业务可理解性
+2. 长期竞争优势与护城河
+3. 管理层资本配置与财务稳健性
+4. 估值合理性与安全边际
+
+LLM 只能基于传入的结构化财务数据分析，不得编造财报、新闻、估值或管理层信息。
